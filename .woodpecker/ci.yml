@@ -71,6 +71,7 @@ steps:
       - just --version
       - just -l
       - just build-cli
+      - just test-cli
       - ls -la dist/
 
   test:

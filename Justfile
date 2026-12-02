@@ -11,3 +11,7 @@ build-cli:
 # build with parameters
 build-with os arch:
     CGO_ENABLED=0 GOOS={{os}} GOARCH={{arch}} {{GO}} build {{GOFLAGS}} -o dist/arkanum ./cmd/cli/
+
+# run the Go test suite
+test-cli:
+    {{GO}} test ./...

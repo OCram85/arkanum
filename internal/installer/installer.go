@@ -98,7 +98,7 @@ func DotNet(c context.Context) error {
 func GoLang(c context.Context, version string) error {
 	if version == "" {
 		logger.Info("Searching for latest go release...")
-		v, err := latestGoVersion()
+		v, err := latestGoVersion(c)
 		if err != nil {
 			return fmt.Errorf("golang: could not determine latest version: %w", err)
 		}
@@ -277,7 +277,7 @@ func GiteaTools(c context.Context) error {
 // LazyGit installs the latest LazyGit binary.
 func LazyGit(c context.Context) error {
 	logger.Info("Installing latest lazygit version...")
-	version, err := latestGithubRelease("jesseduffield/lazygit")
+	version, err := latestGithubRelease(c, "jesseduffield/lazygit")
 	if err != nil {
 		return fmt.Errorf("lazygit version: %w", err)
 	}
@@ -308,7 +308,7 @@ func LazyGit(c context.Context) error {
 // Just installs the latest just binary from GitHub releases.
 func Just(c context.Context) error {
 	logger.Info("Installing latest just version...")
-	version, err := latestGithubRelease("casey/just")
+	version, err := latestGithubRelease(c, "casey/just")
 	if err != nil {
 		return fmt.Errorf("just version: %w", err)
 	}
@@ -336,19 +336,43 @@ func Just(c context.Context) error {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-func latestGoVersion() (string, error) {
-	resp, err := http.Get("https://go.dev/dl/?mode=json")
+// Endpoints used to resolve "latest" versions. Variables so tests can point
+// them at a local httptest server.
+var (
+	goReleasesURL = "https://go.dev/dl/?mode=json"
+	githubAPIURL  = "https://api.github.com"
+)
+
+// getJSON issues a context-bound GET and decodes the JSON body into out.
+// A non-200 response is an error, so error pages never reach the decoder.
+func getJSON(c context.Context, url string, out any) error {
+	resp, err := get(c, url)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected http status: %s", resp.Status)
+		return fmt.Errorf("unexpected http status: %s", resp.Status)
 	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// get performs a GET bound to the caller's context, so a cancellation or a
+// deadline aborts the in-flight request instead of hanging until the remote
+// end replies.
+func get(c context.Context, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(c, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return http.DefaultClient.Do(req)
+}
+
+func latestGoVersion(c context.Context) (string, error) {
 	var releases []struct {
 		Version string `json:"version"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
+	if err := getJSON(c, goReleasesURL, &releases); err != nil {
 		return "", err
 	}
 	if len(releases) == 0 {
@@ -357,32 +381,25 @@ func latestGoVersion() (string, error) {
 	return strings.TrimPrefix(releases[0].Version, "go"), nil
 }
 
-func latestGithubRelease(repo string) (string, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
-	resp, err := http.Get(url)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected http status: %s", resp.Status)
-	}
+func latestGithubRelease(c context.Context, repo string) (string, error) {
+	url := fmt.Sprintf("%s/repos/%s/releases/latest", githubAPIURL, repo)
 	var release struct {
 		TagName string `json:"tag_name"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+	if err := getJSON(c, url, &release); err != nil {
 		return "", err
 	}
 	return strings.TrimPrefix(release.TagName, "v"), nil
 }
 
-// downloadExecutable fetches url into /tmp, verifies the response, then
-// installs it to dest via `sudo install` so root owns the final binary.
+// downloadExecutable fetches url into the temp dir, verifies the response,
+// then installs it to dest via `sudo install` so root owns the final binary.
+// Nothing is written to dest unless the server answered with 200.
 func downloadExecutable(c context.Context, url, dest string) error {
 	name := filepath.Base(dest)
-	tmpPath := filepath.Join("/tmp", name)
+	tmpPath := filepath.Join(os.TempDir(), name)
 
-	resp, err := http.Get(url)
+	resp, err := get(c, url)
 	if err != nil {
 		return fmt.Errorf("request: %w", err)
 	}
@@ -397,6 +414,7 @@ func downloadExecutable(c context.Context, url, dest string) error {
 	}
 	if _, err := io.Copy(f, resp.Body); err != nil {
 		f.Close()
+		os.Remove(tmpPath)
 		return fmt.Errorf("write tmp file: %w", err)
 	}
 	if err := f.Close(); err != nil {
