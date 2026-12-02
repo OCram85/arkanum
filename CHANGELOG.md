@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-01
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-02
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -16,6 +16,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix(installer): bind downloads to context and lock in status checks [[#322](https://gitea.ocram85.com/arkanum/arkanum/pulls/322)]
 - fix(image): install bash-completion framework [[#313](https://gitea.ocram85.com/arkanum/arkanum/pulls/313)]
 
 ### 🤖 Dependency
