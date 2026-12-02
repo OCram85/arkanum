@@ -102,17 +102,17 @@ func InstallCmd() *cli.Command {
 		Commands: []*cli.Command{
 			{
 				Name:   "docker-cli",
-				Usage:  "Install the latest docker-cli",
+				Usage:  "Install the latest docker-cli via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.DockerCLI(ctx) },
 			},
 			{
 				Name:   "dotnet",
-				Usage:  "Install latest LTS .NET Core SDK + runtime",
+				Usage:  "Install latest LTS .NET Core SDK + runtime via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.DotNet(ctx) },
 			},
 			{
 				Name:      "golang",
-				Usage:     "Install latest (or specified) Go version",
+				Usage:     "Install latest (or specified) Go version via mise",
 				ArgsUsage: "[version]",
 				Action: func(ctx context.Context, c *cli.Command) error {
 					return installer.GoLang(ctx, c.Args().First())
@@ -120,7 +120,7 @@ func InstallCmd() *cli.Command {
 			},
 			{
 				Name:   "bun",
-				Usage:  "Install latest Bun version",
+				Usage:  "Install latest Bun version via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.Bun(ctx) },
 			},
 			{
@@ -135,7 +135,7 @@ func InstallCmd() *cli.Command {
 			},
 			{
 				Name:   "powershell",
-				Usage:  "Install latest PowerShell LTS",
+				Usage:  "Install latest PowerShell LTS via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.PowerShell(ctx) },
 			},
 			{
@@ -145,12 +145,12 @@ func InstallCmd() *cli.Command {
 			},
 			{
 				Name:   "lazygit",
-				Usage:  "Install latest Lazygit binary",
+				Usage:  "Install latest Lazygit binary via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.LazyGit(ctx) },
 			},
 			{
 				Name:   "just",
-				Usage:  "Install latest just version",
+				Usage:  "Install latest just version via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.Just(ctx) },
 			},
 		},

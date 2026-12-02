@@ -1,5 +1,9 @@
 #!/usr/bin/with-contenv bash
 
+# Expose mise-managed tool shims (installed by `arkanum install ...`) to
+# code-server and its extension host, which never source /etc/bash.bashrc.
+export PATH="/config/.local/share/mise/shims:$PATH"
+
 if [ -n "${PASSWORD}" ] || [ -n "${HASHED_PASSWORD}" ]; then
     AUTH="password"
 else
