@@ -28,3 +28,10 @@ end_of_line = unset
 charset = unset
 trim_trailing_whitespace = unset
 insert_final_newline = unset
+
+# Skill docs use Markdown constructs whose indentation is semantic, like
+# nested lists under an ordered list ("1. " requires 3 spaces to stay
+# nested). Prettier formats them the same way, so indent_size can't be
+# enforced here.
+[.agents/skills/**]
+indent_size = unset
