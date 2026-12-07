@@ -2,88 +2,34 @@ package installer
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"gitea.ocram85.com/arkanum/arkanum/internal/logger"
 	"gitea.ocram85.com/arkanum/arkanum/internal/shell"
 )
 
-// DockerCLI installs the latest docker-cli.
+// DockerCLI installs the latest docker CLI via mise. Before the mise path
+// this set up Docker's apt repository (keyring, sources.list, update) just to
+// get the client binary; the docker/cli release archive carries the same one.
 func DockerCLI(c context.Context) error {
-	logger.Info("Installing docker-cli...")
-
-	logger.Info("Getting required packages...")
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("docker-cli apt-get update: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "-y", "ca-certificates", "curl", "gnupg"); err != nil {
-		return fmt.Errorf("docker-cli requirements: %w", err)
-	}
-
-	logger.Info("Setting up docker repository...")
-	if err := shell.ExecSudoCommand(c, false, "install", "-m", "0755", "-d", "/etc/apt/keyrings"); err != nil {
-		return fmt.Errorf("docker-cli keyrings dir: %w", err)
-	}
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo -E gpg --dearmor -o /etc/apt/keyrings/docker.gpg`,
-	); err != nil {
-		return fmt.Errorf("docker-cli gpg: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "chmod", "a+r", "/etc/apt/keyrings/docker.gpg"); err != nil {
-		return fmt.Errorf("docker-cli chmod: %w", err)
-	}
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] `+
-			`https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | `+
-			`sudo -E tee /etc/apt/sources.list.d/docker.list > /dev/null`,
-	); err != nil {
-		return fmt.Errorf("docker-cli sources.list: %w", err)
-	}
-
-	logger.Info("Installing docker-ce-cli package...")
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("docker-cli apt-get update 2: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "--no-install-recommends", "-y", "docker-ce-cli"); err != nil {
-		return fmt.Errorf("docker-cli install: %w", err)
-	}
-
-	logger.Info("docker-cli done.")
-	return nil
+	return miseUse(c, "docker-cli@latest")
 }
 
-// DotNet installs the latest LTS .NET Core SDK + runtime.
+// DotNet installs the latest LTS .NET SDK via mise. mise only provides the
+// binaries; .NET is still dynamically linked against the system ICU, so the
+// apt requirement stays.
 func DotNet(c context.Context) error {
-	logger.Info("Installing dotnet requirements...")
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("dotnet apt-get update: %w", err)
+	if err := aptRequirements(c, "libicu74"); err != nil {
+		return fmt.Errorf("dotnet: %w", err)
 	}
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "--no-install-recommends", "-y", "libicu74"); err != nil {
-		return fmt.Errorf("dotnet libicu74: %w", err)
-	}
-
-	logger.Info("Downloading latest install script...")
-	if err := shell.ExecCommand(c, "curl", "-#fSL", "https://dot.net/v1/dotnet-install.sh", "-o", "/tmp/dotnet-install.sh"); err != nil {
-		return fmt.Errorf("dotnet script download: %w", err)
-	}
-	if err := shell.ExecCommand(c, "chmod", "+x", "/tmp/dotnet-install.sh"); err != nil {
-		return fmt.Errorf("dotnet script chmod: %w", err)
-	}
-
-	logger.Info("Installing latest .NET Core LTS release...")
-	if err := shell.ExecCommand(c, "/tmp/dotnet-install.sh", "--channel", "LTS"); err != nil {
-		return fmt.Errorf("dotnet install: %w", err)
-	}
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`echo 'export PATH=$PATH:/config/.dotnet' | sudo -E tee -a /etc/bash.bashrc > /dev/null`,
-	); err != nil {
-		return fmt.Errorf("dotnet PATH: %w", err)
+	if err := miseUse(c, "dotnet@lts"); err != nil {
+		return err
 	}
 
 	logger.Info("Cleaning up...")
@@ -94,75 +40,34 @@ func DotNet(c context.Context) error {
 	return nil
 }
 
-// GoLang installs the given Go version, or the latest if version is empty.
+// GoLang installs the given Go version via mise, or the latest if version is
+// empty.
 func GoLang(c context.Context, version string) error {
-	if version == "" {
-		logger.Info("Searching for latest go release...")
-		v, err := latestGoVersion(c)
-		if err != nil {
-			return fmt.Errorf("golang: could not determine latest version: %w", err)
-		}
-		version = v
+	spec := "go@latest"
+	if version != "" {
+		spec = "go@" + version
 	}
-
-	logger.Info(fmt.Sprintf("Downloading golang (%s)...", version))
-	url := fmt.Sprintf("https://go.dev/dl/go%s.linux-amd64.tar.gz", version)
-	if err := shell.ExecCommand(c, "curl", "-#fSL", url, "-o", "/tmp/golang.tar.gz"); err != nil {
-		return fmt.Errorf("golang download: %w", err)
-	}
-
-	logger.Info(fmt.Sprintf("Installing golang (%s)...", version))
-	if err := shell.ExecSudoCommand(c, false, "rm", "-rf", "/usr/local/go"); err != nil {
-		return fmt.Errorf("golang rm: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "tar", "-C", "/usr/local", "-xzf", "/tmp/golang.tar.gz"); err != nil {
-		return fmt.Errorf("golang extract: %w", err)
-	}
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`echo 'export PATH=$PATH:/usr/local/go/bin' | sudo -E tee -a /etc/bash.bashrc > /dev/null`,
-	); err != nil {
-		return fmt.Errorf("golang PATH: %w", err)
-	}
-
-	shell.ExecCommand(c, "rm", "-f", "/tmp/golang.tar.gz")
-	logger.Info("done.")
-	logger.Info("Please reload bash profile to finalize.")
-	return nil
+	return miseUse(c, spec)
 }
 
-// Bun installs the latest Bun version.
+// Bun installs the latest Bun version via mise.
 func Bun(c context.Context) error {
-	logger.Info("Installing Bun requirements...")
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("bun apt-get update: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "--no-install-recommends", "-y", "unzip"); err != nil {
-		return fmt.Errorf("bun unzip: %w", err)
-	}
-	shell.ExecSudoCommand(c, true, "apt-get", "clean")
-
-	logger.Info("Installing Bun binaries...")
-	if err := shell.ExecCommand(c, "bash", "-c", "curl -#fSL https://bun.sh/install | bash"); err != nil {
-		return fmt.Errorf("bun install: %w", err)
-	}
-
-	logger.Info("Adding bun binary to profile...")
-	shell.ExecCommand(c, "bash", "-c",
-		`echo 'export BUN_INSTALL=$HOME/.bun' | sudo -E tee -a /etc/bash.bashrc > /dev/null`)
-	shell.ExecCommand(c, "bash", "-c",
-		`echo 'export PATH=$BUN_INSTALL/bin:$PATH' | sudo -E tee -a /etc/bash.bashrc > /dev/null`)
-
-	logger.Info("done.")
-	logger.Info("Please reload bash profile to finalize.")
-	return nil
+	return miseUse(c, "bun@latest")
 }
 
 // Mise installs the mise version manager, activates it in the system bash
-// profile, and registers its completion script.
+// profile, and registers its completion script. Every tool installer depends
+// on it, and profile edits are idempotent so back-to-back installs (session
+// restore) do not spam /etc/bash.bashrc.
 func Mise(c context.Context) error {
+	if miseReady(c) {
+		logger.Info("mise is already installed.")
+		return nil
+	}
+
 	logger.Info("Installing mise as version manager...")
 	// MISE_INSTALL_HELP=0 silences the installer hint, arkanum wires the
-	// activation line into /etc/bash.bashrc itself below.
+	// activation lines into the system profile itself below.
 	if err := shell.ExecCommand(c, "bash", "-c",
 		"export MISE_INSTALL_HELP=0 && curl -#fSL https://mise.run | bash",
 	); err != nil {
@@ -170,10 +75,10 @@ func Mise(c context.Context) error {
 	}
 
 	logger.Info("Adding mise to profile...")
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`echo 'export PATH="$HOME/.local/bin:$PATH"' | sudo -E tee -a /etc/bash.bashrc > /dev/null && `+
-			`echo 'eval "$($HOME/.local/bin/mise activate bash)"' | sudo -E tee -a /etc/bash.bashrc > /dev/null`,
-	); err != nil {
+	if err := appendProfileLine(c, `export PATH="$HOME/.local/bin:$PATH"`); err != nil {
+		return fmt.Errorf("mise PATH: %w", err)
+	}
+	if err := appendProfileLine(c, `eval "$($HOME/.local/bin/mise activate bash)"`); err != nil {
 		return fmt.Errorf("mise activate: %w", err)
 	}
 
@@ -183,69 +88,39 @@ func Mise(c context.Context) error {
 	// Dockerfile registers the arkanum completion. The PATH export above
 	// matters here, the script looks up `mise` in $PATH when completing.
 	if err := shell.ExecCommand(c, "bash", "-c",
-		miseBinary()+` completion bash | sudo -E tee /etc/bash_completion.d/mise > /dev/null && `+
-			`echo 'source /etc/bash_completion.d/mise' | sudo -E tee -a /etc/bash.bashrc > /dev/null`,
+		miseBinary()+` completion bash | sudo -E tee /etc/bash_completion.d/mise > /dev/null`,
 	); err != nil {
 		return fmt.Errorf("mise completion: %w", err)
 	}
+	if err := appendProfileLine(c, `source /etc/bash_completion.d/mise`); err != nil {
+		return fmt.Errorf("mise completion source: %w", err)
+	}
 
 	logger.Info("done.")
 	logger.Info("Please reload bash profile to finalize.")
 	return nil
 }
 
-// NodeJS installs Node.js LTS via mise (installs mise first if needed).
+// NodeJS installs the latest Node.js LTS via mise.
 func NodeJS(c context.Context) error {
+	return miseUse(c, "node@lts")
+}
+
+// PowerShell installs the latest PowerShell LTS via mise. Like dotnet it
+// links against the system ICU (apt), and the mise powershell backend has no
+// built-in `lts` alias, so ensurePwshAlias defines one before installing.
+func PowerShell(c context.Context) error {
+	if err := aptRequirements(c, "libicu74"); err != nil {
+		return fmt.Errorf("powershell: %w", err)
+	}
+	// Mise first: ensurePwshAlias asks it for the release list.
 	if err := Mise(c); err != nil {
 		return err
 	}
-	// Call mise by absolute path: a fresh install lands in ~/.local/bin which
-	// is not yet on the current process' PATH.
-	logger.Info("Installing NodeJS LTS via mise...")
-	if err := shell.ExecCommand(c, miseBinary(), "use", "--global", "node@lts"); err != nil {
-		return fmt.Errorf("nodejs: %w", err)
+	if err := ensurePwshAlias(c); err != nil {
+		return err
 	}
-	logger.Info("done.")
-	logger.Info("Please reload bash profile to finalize.")
-	return nil
-}
-
-// miseBinary returns the path where the official installer places the mise binary.
-func miseBinary() string {
-	return filepath.Join(shell.HomeDir(), ".local", "bin", "mise")
-}
-
-// PowerShell installs the latest PowerShell LTS.
-func PowerShell(c context.Context) error {
-	logger.Info("Installing PowerShell requirements...")
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("powershell apt-get update: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "--no-install-recommends", "-y",
-		"apt-transport-https", "software-properties-common"); err != nil {
-		return fmt.Errorf("powershell requirements: %w", err)
-	}
-
-	logger.Info("Adding powershell package sources...")
-	if err := shell.ExecCommand(c, "bash", "-c",
-		`curl -#fSL "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb" -o /tmp/packages-microsoft-prod.deb`,
-	); err != nil {
-		return fmt.Errorf("powershell repo download: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, false, "dpkg", "-i", "/tmp/packages-microsoft-prod.deb"); err != nil {
-		return fmt.Errorf("powershell dpkg: %w", err)
-	}
-	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
-		return fmt.Errorf("powershell apt-get update 2: %w", err)
-	}
-
-	logger.Info("Installing PowerShell...")
-	if err := shell.ExecSudoCommand(c, false, "apt-get", "install", "--no-install-recommends", "-y", "powershell-lts"); err != nil {
-		return fmt.Errorf("powershell install: %w", err)
-	}
-
-	logger.Info("done.")
-	return nil
+	return miseUse(c, "powershell@lts")
 }
 
 // GiteaTools installs the tea CLI and changelog tool.
@@ -274,87 +149,158 @@ func GiteaTools(c context.Context) error {
 	return nil
 }
 
-// LazyGit installs the latest LazyGit binary.
+// LazyGit installs the latest lazygit binary via mise.
 func LazyGit(c context.Context) error {
-	logger.Info("Installing latest lazygit version...")
-	version, err := latestGithubRelease(c, "jesseduffield/lazygit")
-	if err != nil {
-		return fmt.Errorf("lazygit version: %w", err)
-	}
-
-	url := fmt.Sprintf(
-		"https://github.com/jesseduffield/lazygit/releases/latest/download/lazygit_%s_Linux_x86_64.tar.gz",
-		version,
-	)
-	if err := shell.ExecCommand(c, "curl", "-#fSL", url, "-o", "/tmp/lazygit.tar.gz"); err != nil {
-		return fmt.Errorf("lazygit download: %w", err)
-	}
-	if err := shell.ExecCommand(c, "tar", "-C", "/tmp", "-xf", "/tmp/lazygit.tar.gz", "lazygit"); err != nil {
-		return fmt.Errorf("lazygit extract: %w", err)
-	}
-
-	logger.Info("Installing Lazygit binary...")
-	if err := shell.ExecSudoCommand(c, false, "install", "/tmp/lazygit", "/usr/local/bin"); err != nil {
-		return fmt.Errorf("lazygit install: %w", err)
-	}
-
-	logger.Info("Removing lazygit cache files...")
-	shell.ExecCommand(c, "rm", "-f", "/tmp/lazygit.tar.gz", "/tmp/lazygit")
-
-	logger.Info("done.")
-	return nil
+	return miseUse(c, "lazygit@latest")
 }
 
-// Just installs the latest just binary from GitHub releases.
+// Just installs the latest just version via mise.
 func Just(c context.Context) error {
-	logger.Info("Installing latest just version...")
-	version, err := latestGithubRelease(c, "casey/just")
-	if err != nil {
-		return fmt.Errorf("just version: %w", err)
-	}
-
-	url := fmt.Sprintf(
-		"https://github.com/casey/just/releases/download/%s/just-%s-x86_64-unknown-linux-musl.tar.gz",
-		version, version,
-	)
-	if err := shell.ExecCommand(c, "curl", "-#fSL", url, "-o", "/tmp/just.tar.gz"); err != nil {
-		return fmt.Errorf("just download: %w", err)
-	}
-	if err := shell.ExecCommand(c, "tar", "-C", "/tmp", "-xf", "/tmp/just.tar.gz", "just"); err != nil {
-		return fmt.Errorf("just extract: %w", err)
-	}
-
-	logger.Info("Installing just binary...")
-	if err := shell.ExecSudoCommand(c, false, "install", "/tmp/just", "/usr/local/bin"); err != nil {
-		return fmt.Errorf("just install: %w", err)
-	}
-
-	shell.ExecCommand(c, "rm", "-f", "/tmp/just.tar.gz", "/tmp/just")
-	logger.Info("done.")
-	return nil
+	return miseUse(c, "just@latest")
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// ── mise helpers ─────────────────────────────────────────────────────────────
 
-// Endpoints used to resolve "latest" versions. Variables so tests can point
-// them at a local httptest server.
-var (
-	goReleasesURL = "https://go.dev/dl/?mode=json"
-	githubAPIURL  = "https://api.github.com"
-)
-
-// getJSON issues a context-bound GET and decodes the JSON body into out.
-// A non-200 response is an error, so error pages never reach the decoder.
-func getJSON(c context.Context, url string, out any) error {
-	resp, err := get(c, url)
-	if err != nil {
+// miseUse ensures mise is set up, then resolves the given tool spec via
+// `mise use --global`, e.g. "node@lts" or "go@1.23.4".
+func miseUse(c context.Context, spec string) error {
+	if err := Mise(c); err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unexpected http status: %s", resp.Status)
+	logger.Info(fmt.Sprintf("Installing %s via mise...", spec))
+	if err := shell.ExecCommand(c, miseBinary(), "use", "--global", spec); err != nil {
+		return fmt.Errorf("mise use %s: %w", spec, err)
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	logger.Info("done.")
+	logger.Info("Please reload bash profile to finalize.")
+	return nil
+}
+
+// miseBinary returns the path where the official installer places the mise
+// binary. Callers use it by absolute path: a fresh install lands in
+// ~/.local/bin which is not yet on the current process' PATH.
+func miseBinary() string {
+	return filepath.Join(shell.HomeDir(), ".local", "bin", "mise")
+}
+
+// miseReady reports whether the mise binary exists and its activation line is
+// already in the system profile, so repeat Mise() calls are cheap.
+func miseReady(c context.Context) bool {
+	if _, err := os.Stat(miseBinary()); err != nil {
+		return false
+	}
+	_, err := shell.ExecCommandOutput(c, "grep", "-qxF",
+		`eval "$($HOME/.local/bin/mise activate bash)"`, "/etc/bash.bashrc")
+	return err == nil
+}
+
+// appendProfileLine appends a line to /etc/bash.bashrc unless it is already
+// present.
+func appendProfileLine(c context.Context, line string) error {
+	q := shellQuote(line)
+	return shell.ExecCommand(c, "bash", "-c",
+		`grep -qxF `+q+` /etc/bash.bashrc || echo `+q+` | sudo -E tee -a /etc/bash.bashrc > /dev/null`)
+}
+
+// shellQuote wraps s in single quotes so it survives as one bash word.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// pwshLTSFallback is the PowerShell LTS major line arkanum falls back to when
+// the release list is unreachable. Microsoft names an LTS every even minor
+// (7.4, 7.6, ...), so the major doubles as a resolvable version prefix.
+// Renovate: keep in sync with the current LTS, see
+// https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle.
+const pwshLTSFallback = "7.6"
+
+const pwshAliasHeader = "[tool_alias.powershell.versions]"
+
+// ensurePwshAlias writes `[tool_alias.powershell.versions] lts = "<version>"`
+// into the global mise config so `powershell@lts` resolves. The version is the
+// newest even minor from `mise ls-remote powershell`, which matches
+// Microsoft's LTS policy.
+func ensurePwshAlias(c context.Context) error {
+	logger.Info("Determining PowerShell LTS version...")
+	version := ""
+	if out, err := shell.ExecCommandOutput(c, miseBinary(), "ls-remote", "powershell"); err == nil {
+		version = newestEvenMinor(out)
+	}
+	if version == "" {
+		logger.Info(fmt.Sprintf("release list unavailable, falling back to LTS major %s", pwshLTSFallback))
+		version = pwshLTSFallback
+	}
+
+	path := filepath.Join(shell.HomeDir(), ".config", "mise", "config.toml")
+	var current []byte
+	if data, err := os.ReadFile(path); err == nil {
+		current = data
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("pwsh alias: read %s: %w", path, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("pwsh alias: create config dir: %w", err)
+	}
+	if err := os.WriteFile(path, []byte(upsertPwshAlias(string(current), version)), 0o644); err != nil {
+		return fmt.Errorf("pwsh alias: write %s: %w", path, err)
+	}
+	logger.Info(fmt.Sprintf("Set PowerShell LTS alias to %s.", version))
+	return nil
+}
+
+// newestEvenMinor picks the highest version with an even minor number from
+// mise `ls-remote` output (one version per line, ascending). Empty input or no
+// match yields "".
+func newestEvenMinor(out []byte) string {
+	best, bestMinor := "", -1
+	for _, line := range strings.Fields(string(out)) {
+		parts := strings.Split(line, ".")
+		if len(parts) < 2 {
+			continue
+		}
+		minor, err := strconv.Atoi(parts[1])
+		if err != nil || minor%2 != 0 {
+			continue
+		}
+		if minor >= bestMinor {
+			best, bestMinor = line, minor
+		}
+	}
+	return best
+}
+
+// upsertPwshAlias replaces the pwsh tool_alias block in a mise config, or
+// appends it. The rest of the file is kept verbatim. Pure string handling on
+// purpose: the CLI stays on its single external dependency, no toml lib.
+func upsertPwshAlias(config, version string) string {
+	block := fmt.Sprintf("%s\nlts = %q\n", pwshAliasHeader, version)
+	if i := strings.Index(config, pwshAliasHeader); i >= 0 {
+		end := len(config)
+		if j := strings.Index(config[i+len(pwshAliasHeader):], "\n["); j >= 0 {
+			end = i + len(pwshAliasHeader) + j + 1
+		}
+		return config[:i] + block + config[end:]
+	}
+	if config != "" && !strings.HasSuffix(config, "\n") {
+		config += "\n"
+	}
+	return config + "\n" + block
+}
+
+// ── system helpers ──────────────────────────────────────────────────────────
+
+// aptRequirements updates the package index and installs the given system
+// packages, needed by mise-installed tools that link against system libs.
+func aptRequirements(c context.Context, pkgs ...string) error {
+	logger.Info("Getting required packages...")
+	if err := shell.ExecSudoCommand(c, true, "apt-get", "update"); err != nil {
+		return fmt.Errorf("apt-get update: %w", err)
+	}
+	args := append([]string{"install", "-y", "--no-install-recommends"}, pkgs...)
+	if err := shell.ExecSudoCommand(c, false, "apt-get", args...); err != nil {
+		return fmt.Errorf("apt-get install %s: %w", strings.Join(pkgs, " "), err)
+	}
+	return nil
 }
 
 // get performs a GET bound to the caller's context, so a cancellation or a
@@ -366,30 +312,6 @@ func get(c context.Context, url string) (*http.Response, error) {
 		return nil, err
 	}
 	return http.DefaultClient.Do(req)
-}
-
-func latestGoVersion(c context.Context) (string, error) {
-	var releases []struct {
-		Version string `json:"version"`
-	}
-	if err := getJSON(c, goReleasesURL, &releases); err != nil {
-		return "", err
-	}
-	if len(releases) == 0 {
-		return "", fmt.Errorf("empty release list")
-	}
-	return strings.TrimPrefix(releases[0].Version, "go"), nil
-}
-
-func latestGithubRelease(c context.Context, repo string) (string, error) {
-	url := fmt.Sprintf("%s/repos/%s/releases/latest", githubAPIURL, repo)
-	var release struct {
-		TagName string `json:"tag_name"`
-	}
-	if err := getJSON(c, url, &release); err != nil {
-		return "", err
-	}
-	return strings.TrimPrefix(release.TagName, "v"), nil
 }
 
 // downloadExecutable fetches url into the temp dir, verifies the response,

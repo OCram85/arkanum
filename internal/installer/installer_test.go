@@ -111,81 +111,58 @@ func TestDownloadExecutable(t *testing.T) {
 	})
 }
 
-func TestLatestGoVersion(t *testing.T) {
-	t.Run("parses latest release", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`[{"version":"go1.27.4"},{"version":"go1.26.9"}]`))
-		}))
-		defer srv.Close()
-
-		old := goReleasesURL
-		goReleasesURL = srv.URL
-		t.Cleanup(func() { goReleasesURL = old })
-
-		v, err := latestGoVersion(context.Background())
-		if err != nil {
-			t.Fatalf("latestGoVersion: %v", err)
-		}
-		if v != "1.27.4" {
-			t.Errorf("version = %q, want %q", v, "1.27.4")
-		}
-	})
-
-	t.Run("rejects error status", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte("<html>oops</html>"))
-		}))
-		defer srv.Close()
-
-		old := goReleasesURL
-		goReleasesURL = srv.URL
-		t.Cleanup(func() { goReleasesURL = old })
-
-		_, err := latestGoVersion(context.Background())
-		if err == nil || !strings.Contains(err.Error(), "unexpected http status: 500") {
-			t.Fatalf("err = %v, want unexpected http status: 500", err)
-		}
-	})
+func TestNewestEvenMinor(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"picks highest even minor", "7.4.5\n7.5.2\n7.6.10\n7.7.0\n", "7.6.10"},
+		{"last patch of best minor wins", "7.6.3\n7.6.10\n", "7.6.10"},
+		{"no even minor", "7.3.1\n7.5.0\n", ""},
+		{"empty", "", ""},
+		{"garbage lines ignored", "v9\n10.x\n10.2.1\n", "10.2.1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := newestEvenMinor([]byte(tc.input)); got != tc.want {
+				t.Errorf("newestEvenMinor(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+		})
+	}
 }
 
-func TestLatestGithubRelease(t *testing.T) {
-	t.Run("parses tag name", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if want := "/repos/casey/just/releases/latest"; r.URL.Path != want {
-				t.Errorf("path = %q, want %q", r.URL.Path, want)
-			}
-			_, _ = w.Write([]byte(`{"tag_name":"v1.39.0"}`))
-		}))
-		defer srv.Close()
-
-		old := githubAPIURL
-		githubAPIURL = srv.URL
-		t.Cleanup(func() { githubAPIURL = old })
-
-		v, err := latestGithubRelease(context.Background(), "casey/just")
-		if err != nil {
-			t.Fatalf("latestGithubRelease: %v", err)
-		}
-		if v != "1.39.0" {
-			t.Errorf("version = %q, want %q", v, "1.39.0")
+func TestUpsertPwshAlias(t *testing.T) {
+	t.Run("appends block when missing", func(t *testing.T) {
+		config := "[tools]\nnode = \"lts\"\n"
+		want := config + "\n[tool_alias.powershell.versions]\nlts = \"7.6.10\"\n"
+		if got := upsertPwshAlias(config, "7.6.10"); got != want {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 
-	t.Run("rejects rate limit", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"message":"rate limited"}`))
-		}))
-		defer srv.Close()
+	t.Run("replaces existing block and keeps later sections", func(t *testing.T) {
+		config := "[tools]\nnode = \"lts\"\n\n[tool_alias.powershell.versions]\nlts = \"7.4.1\"\n\n[settings]\njson = true\n"
+		got := upsertPwshAlias(config, "7.6.10")
+		if !strings.Contains(got, "lts = \"7.6.10\"") {
+			t.Errorf("new alias missing: %q", got)
+		}
+		if strings.Contains(got, "7.4.1") {
+			t.Errorf("old alias survived: %q", got)
+		}
+		if !strings.Contains(got, "[settings]\njson = true") {
+			t.Errorf("following section damaged: %q", got)
+		}
+		if !strings.HasPrefix(got, "[tools]\nnode = \"lts\"") {
+			t.Errorf("preceding content damaged: %q", got)
+		}
+	})
 
-		old := githubAPIURL
-		githubAPIURL = srv.URL
-		t.Cleanup(func() { githubAPIURL = old })
-
-		_, err := latestGithubRelease(context.Background(), "casey/just")
-		if err == nil || !strings.Contains(err.Error(), "unexpected http status: 403") {
-			t.Fatalf("err = %v, want unexpected http status: 403", err)
+	t.Run("replaces block at end of file", func(t *testing.T) {
+		config := "[tool_alias.powershell.versions]\nlts = \"7.4.1\"\n"
+		want := "[tool_alias.powershell.versions]\nlts = \"7.6.10\"\n"
+		if got := upsertPwshAlias(config, "7.6.10"); got != want {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 }

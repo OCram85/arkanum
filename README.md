@@ -201,15 +201,16 @@ code-server container environment.
                               2) Email address
 
     install:
-      docker-cli           Installs the latest docker-cli.
-      dotnet               Installs latest LTS dotnet core sdk + runtime.
+      docker-cli           Installs the latest docker-cli using mise.
+      dotnet               Installs latest LTS dotnet core sdk + runtime using mise.
       gitea                Installs gitea tools like changelog and tea.
-      golang               Installs latest golang version.
-      bun                  Installs latest bun version.
+      golang               Installs latest golang version using mise.
+      bun                  Installs latest bun version using mise.
       nodejs               Installs latest NodeJs LTS version using mise.
       mise                 Installs mise as version manager.
-      powershell           Installs latest PowerShell LTS version.
-      lazygit              Installs latest Lazygit binary.
+      powershell           Installs latest PowerShell LTS version using mise.
+      lazygit              Installs latest Lazygit binary using mise.
+      just                 Installs latest just version using mise.
 
     session:
       save                 Adds items from the install command to the session config.
