@@ -10,6 +10,10 @@
 
 - feat(cli): replace volta with mise [[#311](https://gitea.ocram85.com/arkanum/arkanum/pulls/311)]
 
+### ✨ Features
+
+- feat(installer): replace archived tea with gt [[#325](https://gitea.ocram85.com/arkanum/arkanum/pulls/325)]
+
 ### 🛠️ Enhancement
 
 - feat(installer): route tool installs through mise [[#324](https://gitea.ocram85.com/arkanum/arkanum/pulls/324)]
