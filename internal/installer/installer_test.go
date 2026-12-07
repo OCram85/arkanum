@@ -30,7 +30,7 @@ func TestDownloadExecutable(t *testing.T) {
 		defer srv.Close()
 
 		dir := tempDir(t)
-		dest := filepath.Join(t.TempDir(), "tea")
+		dest := filepath.Join(t.TempDir(), "gt")
 
 		err := downloadExecutable(context.Background(), srv.URL, dest)
 		if err == nil {
@@ -41,7 +41,7 @@ func TestDownloadExecutable(t *testing.T) {
 		}
 		// Neither the temp file nor the destination may exist afterwards:
 		// the bug in #294 wrote the 404 body to disk as a 0755 binary.
-		if _, err := os.Stat(filepath.Join(dir, "tea")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, "gt")); !os.IsNotExist(err) {
 			t.Errorf("tmp file was created for a 404 response: %v", err)
 		}
 		if _, err := os.Stat(dest); !os.IsNotExist(err) {
@@ -85,7 +85,7 @@ func TestDownloadExecutable(t *testing.T) {
 		defer srv.Close()
 
 		dir := tempDir(t)
-		dest := filepath.Join(t.TempDir(), "tea")
+		dest := filepath.Join(t.TempDir(), "gt")
 
 		if err := downloadExecutable(context.Background(), srv.URL, dest); err != nil {
 			t.Fatalf("downloadExecutable: %v", err)
@@ -105,7 +105,7 @@ func TestDownloadExecutable(t *testing.T) {
 		if fi.Mode().Perm() != 0o755 {
 			t.Errorf("installed mode = %o, want 755", fi.Mode().Perm())
 		}
-		if _, err := os.Stat(filepath.Join(dir, "tea")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, "gt")); !os.IsNotExist(err) {
 			t.Errorf("temp file not cleaned up: %v", err)
 		}
 	})
