@@ -12,6 +12,7 @@
 
 ### 🛠️ Enhancement
 
+- feat(installer): route tool installs through mise [[#324](https://gitea.ocram85.com/arkanum/arkanum/pulls/324)]
 - refactor(cli): rewrite cli in go [[#241](https://gitea.ocram85.com/arkanum/arkanum/pulls/241)]
 
 ### 🐛 Bug Fixes
