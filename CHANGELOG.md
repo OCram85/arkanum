@@ -70,6 +70,7 @@
 
 ### ⚙️ Meta
 
+- chore: add agent skills [[#330](https://gitea.ocram85.com/arkanum/arkanum/pulls/330)]
 - chore(cli): remove legacy bash helper and completion script [[#312](https://gitea.ocram85.com/arkanum/arkanum/pulls/312)]
 
 ### 🔖 Misc
