@@ -140,7 +140,7 @@ func InstallCmd() *cli.Command {
 			},
 			{
 				Name:   "gitea",
-				Usage:  "Install Gitea tools (tea + changelog)",
+				Usage:  "Install Gitea tools (gt + changelog)",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.GiteaTools(ctx) },
 			},
 			{

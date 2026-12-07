@@ -123,30 +123,28 @@ func PowerShell(c context.Context) error {
 	return miseUse(c, "powershell@lts")
 }
 
-// GiteaTools installs the tea CLI and changelog tool.
+// GiteaTools installs the Gitea changelog tool and the Gitea CLI (gt).
+//
+// gt replaces the archived tea CLI and comes from the gitea.com release
+// server via the mise forgejo backend: it resolves @latest correctly and
+// verifies the release checksums.txt, both of which the old dl.gitea.io
+// download lacked (see #323).
+//
+// The changelog generator is archived upstream as well but has no gt
+// equivalent, and its "version stream" is just 1.0.0 and main, so it stays
+// a pinned manual download to the system path.
 func GiteaTools(c context.Context) error {
-	const (
-		teaVersion       = "0.11.1"
-		changelogVersion = "main"
-	)
-	logger.Info("Installing Gitea tools...")
+	const changelogVersion = "main"
 
-	logger.Info(fmt.Sprintf("Downloading 'changelog' (%s)...", changelogVersion))
+	logger.Info("Installing Gitea changelog tool...")
 	changelogURL := fmt.Sprintf("https://dl.gitea.io/changelog-tool/%s/changelog-%s-linux-amd64", changelogVersion, changelogVersion)
 	if err := downloadExecutable(c, changelogURL, "/usr/bin/changelog"); err != nil {
 		return fmt.Errorf("gitea changelog: %w", err)
 	}
 	logger.Info("'changelog' command installed.")
 
-	logger.Info(fmt.Sprintf("Downloading 'tea' (%s)...", teaVersion))
-	teaURL := fmt.Sprintf("https://dl.gitea.io/tea/%s/tea-%s-linux-amd64", teaVersion, teaVersion)
-	if err := downloadExecutable(c, teaURL, "/usr/bin/tea"); err != nil {
-		return fmt.Errorf("gitea tea: %w", err)
-	}
-	logger.Info("'tea' command installed.")
-
-	logger.Info("done.")
-	return nil
+	logger.Info("Installing Gitea CLI (gt)...")
+	return miseUse(c, "forgejo:gitea/cli[api_url=https://gitea.com/api/v1,bin=gt]@latest")
 }
 
 // LazyGit installs the latest lazygit binary via mise.

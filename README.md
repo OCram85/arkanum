@@ -203,7 +203,7 @@ code-server container environment.
     install:
       docker-cli           Installs the latest docker-cli using mise.
       dotnet               Installs latest LTS dotnet core sdk + runtime using mise.
-      gitea                Installs gitea tools like changelog and tea.
+      gitea                Installs gitea tools like changelog and gt.
       golang               Installs latest golang version using mise.
       bun                  Installs latest bun version using mise.
       nodejs               Installs latest NodeJs LTS version using mise.
