@@ -27,6 +27,8 @@ func installByName(ctx context.Context, tool string) error {
 		return installer.Bun(ctx)
 	case "nodejs":
 		return installer.NodeJS(ctx)
+	case "opencode":
+		return installer.OpenCode(ctx)
 	case "mise":
 		return installer.Mise(ctx)
 	case "powershell":
@@ -127,6 +129,11 @@ func InstallCmd() *cli.Command {
 				Name:   "nodejs",
 				Usage:  "Install latest NodeJS LTS via mise",
 				Action: func(ctx context.Context, c *cli.Command) error { return installer.NodeJS(ctx) },
+			},
+			{
+				Name:   "opencode",
+				Usage:  "Install latest OpenCode CLI via mise",
+				Action: func(ctx context.Context, c *cli.Command) error { return installer.OpenCode(ctx) },
 			},
 			{
 				Name:   "mise",

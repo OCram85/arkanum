@@ -132,6 +132,57 @@ func TestNewestEvenMinor(t *testing.T) {
 	}
 }
 
+func TestEnsureOpenCodeConfig(t *testing.T) {
+	configPath := func(home string) string {
+		return filepath.Join(home, ".config", "opencode", "opencode.jsonc")
+	}
+
+	t.Run("writes update policy when missing", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", "")
+
+		if err := ensureOpenCodeConfig(); err != nil {
+			t.Fatalf("ensureOpenCodeConfig: %v", err)
+		}
+
+		got, err := os.ReadFile(configPath(home))
+		if err != nil {
+			t.Fatalf("read config: %v", err)
+		}
+		if !strings.Contains(string(got), `"update": "disable"`) {
+			t.Errorf("config %q does not disable self-update", got)
+		}
+	})
+
+	t.Run("keeps an existing config untouched", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("XDG_CONFIG_HOME", "")
+
+		path := configPath(home)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		const userConfig = "{\n  \"model\": \"anthropic/claude-sonnet-5-5\"\n}\n"
+		if err := os.WriteFile(path, []byte(userConfig), 0o644); err != nil {
+			t.Fatalf("write user config: %v", err)
+		}
+
+		if err := ensureOpenCodeConfig(); err != nil {
+			t.Fatalf("ensureOpenCodeConfig: %v", err)
+		}
+
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read config: %v", err)
+		}
+		if string(got) != userConfig {
+			t.Errorf("existing config was modified: got %q, want %q", got, userConfig)
+		}
+	})
+}
+
 func TestUpsertPwshAlias(t *testing.T) {
 	t.Run("appends block when missing", func(t *testing.T) {
 		config := "[tools]\nnode = \"lts\"\n"
