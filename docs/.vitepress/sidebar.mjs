@@ -18,6 +18,7 @@ function getGuide() {
             { text: 'Starship Prompt', link: 'components/starship' },
             { text: 'Git', link: 'components/git' },
             { text: 'Arkanum CLI', link: 'components/arkanum-cli' },
+            { text: 'OpenCode', link: 'components/opencode' },
             { text: 'FiraCode Font', link: 'components/firacode' },
             { text: 'Code Server', link: 'components/code-server' },
             { text: 'VSCode', link: 'components/vscode' },

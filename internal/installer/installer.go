@@ -2,6 +2,7 @@ package installer
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"io"
 	"net/http"
@@ -105,6 +106,55 @@ func Mise(c context.Context) error {
 func NodeJS(c context.Context) error {
 	return miseUse(c, "node@lts")
 }
+
+// #region opencode
+// OpenCode installs the latest OpenCode CLI via mise and seeds a global config
+// that disables OpenCode's self-update. mise owns the binary, so letting
+// OpenCode upgrade itself would replace the shim target behind mise's back.
+func OpenCode(c context.Context) error {
+	if err := miseUse(c, "opencode@latest"); err != nil {
+		return err
+	}
+	if err := ensureOpenCodeConfig(); err != nil {
+		return fmt.Errorf("opencode config: %w", err)
+	}
+	logger.Info("Run 'opencode auth login' (or '/connect' in the TUI) to add a model provider.")
+	return nil
+}
+
+// openCodeConfig is the minimal global config arkanum seeds on install. An
+// existing config is never overwritten, so user edits survive session restore.
+//
+//go:embed opencode-config.jsonc
+var openCodeConfig []byte
+
+// ensureOpenCodeConfig writes the global OpenCode config if it does not exist
+// yet. The location follows XDG_CONFIG_HOME when set, like OpenCode itself.
+func ensureOpenCodeConfig() error {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		base = filepath.Join(shell.HomeDir(), ".config")
+	}
+	path := filepath.Join(base, "opencode", "opencode.jsonc")
+
+	if _, err := os.Stat(path); err == nil {
+		logger.Info(fmt.Sprintf("Keeping existing OpenCode config (%s).", path))
+		return nil
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("stat %s: %w", path, err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("create config dir: %w", err)
+	}
+	if err := os.WriteFile(path, openCodeConfig, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	logger.Info(fmt.Sprintf("Wrote OpenCode config (%s).", path))
+	return nil
+}
+
+// #endregion opencode
 
 // PowerShell installs the latest PowerShell LTS via mise. Like dotnet it
 // links against the system ICU (apt), and the mise powershell backend has no

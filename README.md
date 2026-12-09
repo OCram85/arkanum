@@ -207,6 +207,7 @@ code-server container environment.
       golang               Installs latest golang version using mise.
       bun                  Installs latest bun version using mise.
       nodejs               Installs latest NodeJs LTS version using mise.
+      opencode             Installs latest OpenCode CLI using mise.
       mise                 Installs mise as version manager.
       powershell           Installs latest PowerShell LTS version using mise.
       lazygit              Installs latest Lazygit binary using mise.
