@@ -25,6 +25,10 @@
 - fix(installer): bind downloads to context and lock in status checks [[#322](https://gitea.ocram85.com/arkanum/arkanum/pulls/322)]
 - fix(image): install bash-completion framework [[#313](https://gitea.ocram85.com/arkanum/arkanum/pulls/313)]
 
+### 📚 Documentation
+
+- chore(docs): document the mise toolchain [[#335](https://gitea.ocram85.com/arkanum/arkanum/pulls/335)]
+
 ### 🤖 Dependency
 
 - chore(deps): update woodpeckerci/plugin-ready-release-go docker tag to v4.2.0 [[#337](https://gitea.ocram85.com/arkanum/arkanum/pulls/337)]
