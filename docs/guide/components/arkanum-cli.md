@@ -57,16 +57,65 @@ arkanum completion fish > ~/.config/fish/completions/arkanum.fish
 arkanum completion pwsh > path/to/autocomplete/arkanum.ps1
 ```
 
-The first thing you normally after starting your Arkanum instance is setting the git user and email:
+The first thing you normally do after starting your Arkanum instance is setting the git user and email:
 
 `arkanum git setup "foobar" "foobar@arkanum.dev"`
 
-Now you can simple add your needed tools and frameworks:
+Now you can simply add your needed tools and frameworks:
 
 ```bash
 arkanum install golang
 arkanum install nodejs
 ```
+
+### Toolchain (mise)
+
+Optional runtimes are managed by [mise](https://mise.jdx.dev). You do not have to install mise first: every
+`arkanum install` command calls `arkanum install mise` as a dependency.
+
+How it works:
+
+- Installers delegate to `mise use --global <spec>`, which records the tool in `~/.config/mise/config.toml`.
+- Binaries land in `~/.local/share/mise/installs` and are exposed through `~/.local/share/mise/shims`.
+- mise itself is installed to `~/.local/bin/mise`.
+- Everything lives below `$HOME` (`/config` in the container), so tools and versions survive container recreation.
+- `arkanum session restore` replays the session file through the same installers, so it re-resolves the saved tools.
+
+Two activation paths matter:
+
+- Interactive bash sessions read `/etc/bash.bashrc`, where `arkanum install mise` adds `~/.local/bin` to `PATH` and
+  runs `mise activate bash`.
+- code-server and its extension host never read that file; the s6 service exports
+  `/config/.local/share/mise/shims` in `PATH` instead.
+
+| Command                            | Installs                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `arkanum install mise`             | mise itself; usually implicit                                               |
+| `arkanum install nodejs`           | Node.js LTS (`node@lts`)                                                    |
+| `arkanum install bun`              | latest Bun (`bun@latest`)                                                   |
+| `arkanum install golang [version]` | latest Go, or `go@<version>`                                                |
+| `arkanum install dotnet`           | .NET LTS (`dotnet@lts`) plus the `libicu74` apt package                     |
+| `arkanum install powershell`       | PowerShell LTS (`powershell@lts`) plus `libicu74` and a generated LTS alias |
+| `arkanum install docker-cli`       | Docker CLI (`docker-cli@latest`)                                            |
+| `arkanum install lazygit`          | lazygit (`lazygit@latest`)                                                  |
+| `arkanum install just`             | just (`just@latest`)                                                        |
+| `arkanum install opencode`         | OpenCode (`opencode@latest`), see [OpenCode](opencode.md)                   |
+| `arkanum install gitea`            | `gt` via mise and the `main` build of Gitea's `changelog` tool              |
+
+The PowerShell backend has no built-in `lts` alias, so the installer derives the newest even minor from
+`mise ls-remote powershell` and writes it to `~/.config/mise/config.toml`. If the release list is unavailable it
+falls back to the `7.6` LTS line.
+
+To update a tool later, re-run its `arkanum install` command or use mise directly:
+
+```bash
+mise upgrade
+mise ls
+```
+
+> [!NOTE]
+> `install gitea` no longer ships `tea`. The archived `tea` CLI was replaced by `gt`; `changelog` is still a direct
+> download because Gitea publishes it outside mise.
 
 ### Session Handling <Badge type="tip" text="^1.8.0" />
 
