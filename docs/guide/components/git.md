@@ -39,11 +39,17 @@ There are also some [Phabricator](https://en.wikipedia.org/wiki/Phabricator) wor
 | `wip`              | **[alias]** | Stages all current changes and creates a wip _(work in progress)_ commit.      |
 | `squish`           | **[alias]** | Takes all open workdir changes and add them to the latest commit.              |
 | `pod`              | **[alias]** | Tries to push current branch to _origin/dev_.                                  |
-| `poc <branch>`              | **[alias]** | Takes current branch and tries to push it to a new remote one. |
+| `poc <branch>`     | **[alias]** | Takes current branch and tries to push it to a new remote one.                 |
 
 ## Git bash Completion
 
 Git bash completion is already enabled in the arkanum image.
+
+## Gitea tooling
+
+`arkanum install gitea` installs the Gitea CLI `gt` through mise and the `main` build of Gitea's `changelog`
+generator as a direct download. The old `tea` CLI is no longer installed because it was archived upstream and
+replaced by `gt`.
 
 ## Referenced Source Files
 
