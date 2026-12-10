@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-09
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-10
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -25,12 +25,9 @@
 - fix(installer): bind downloads to context and lock in status checks [[#322](https://gitea.ocram85.com/arkanum/arkanum/pulls/322)]
 - fix(image): install bash-completion framework [[#313](https://gitea.ocram85.com/arkanum/arkanum/pulls/313)]
 
-### 📚 Documentation
-
-- chore(docs): document the mise toolchain [[#335](https://gitea.ocram85.com/arkanum/arkanum/pulls/335)]
-
 ### 🤖 Dependency
 
+- chore(deps): update golang docker tag to v1.27.5 [[#336](https://gitea.ocram85.com/arkanum/arkanum/pulls/336)]
 - chore(deps): update woodpeckerci/plugin-ready-release-go docker tag to v4.2.0 [[#337](https://gitea.ocram85.com/arkanum/arkanum/pulls/337)]
 - chore(deps): update dependency prettier to v3.10.2 [[#328](https://gitea.ocram85.com/arkanum/arkanum/pulls/328)]
 - chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.149.0 [[#329](https://gitea.ocram85.com/arkanum/arkanum/pulls/329)]
@@ -79,6 +76,10 @@
 - chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.133.0 [[#272](https://gitea.ocram85.com/arkanum/arkanum/pulls/272)]
 - chore(deps): update commitlint/commitlint docker tag to v21.2.2 [[#271](https://gitea.ocram85.com/arkanum/arkanum/pulls/271)]
 - chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.132.0 [[#269](https://gitea.ocram85.com/arkanum/arkanum/pulls/269)]
+
+### 📚 Documentation
+
+- chore(docs): document the mise toolchain [[#335](https://gitea.ocram85.com/arkanum/arkanum/pulls/335)]
 
 ### ⚙️ Meta
 
