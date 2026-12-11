@@ -89,6 +89,7 @@
 
 ### 🔖 Misc
 
+- chore(agents): configure Gitea specs and agent docs [[#341](https://gitea.ocram85.com/arkanum/arkanum/pulls/341)]
 - chore(docs): document shell completion shells and pwsh key [[#314](https://gitea.ocram85.com/arkanum/arkanum/pulls/314)]
 
 ## [1.13.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v1.13.0) - 2026-08-02
