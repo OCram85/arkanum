@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-10
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-11
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -27,6 +27,7 @@
 
 ### 🤖 Dependency
 
+- chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.150.0 [[#339](https://gitea.ocram85.com/arkanum/arkanum/pulls/339)]
 - chore(deps): update golang docker tag to v1.27.5 [[#336](https://gitea.ocram85.com/arkanum/arkanum/pulls/336)]
 - chore(deps): update woodpeckerci/plugin-ready-release-go docker tag to v4.2.0 [[#337](https://gitea.ocram85.com/arkanum/arkanum/pulls/337)]
 - chore(deps): update dependency prettier to v3.10.2 [[#328](https://gitea.ocram85.com/arkanum/arkanum/pulls/328)]
