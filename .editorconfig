@@ -35,3 +35,7 @@ insert_final_newline = unset
 # enforced here.
 [.agents/skills/**]
 indent_size = unset
+
+# Agent docs use the same Markdown constructs, so the same exception applies.
+[agent-docs/**]
+indent_size = unset
