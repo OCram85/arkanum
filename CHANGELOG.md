@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-19
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-20
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -27,6 +27,8 @@
 
 ### 🤖 Dependency
 
+- fix(deps): update module github.com/urfave/cli/v3 to v3.16.0 [[#349](https://gitea.ocram85.com/arkanum/arkanum/pulls/349)]
+- chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.151.0 [[#347](https://gitea.ocram85.com/arkanum/arkanum/pulls/347)]
 - chore(deps): update oven/bun docker tag to v1.5.0 [[#348](https://gitea.ocram85.com/arkanum/arkanum/pulls/348)]
 - chore(deps): update dependency prettier to v3.10.3 [[#346](https://gitea.ocram85.com/arkanum/arkanum/pulls/346)]
 - chore(deps): update dependency rimraf to v6.1.5 [[#345](https://gitea.ocram85.com/arkanum/arkanum/pulls/345)]
