@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-21
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-22
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -27,6 +27,7 @@
 
 ### 🤖 Dependency
 
+- fix(deps): update module github.com/urfave/cli/v3 to v3.16.1 [[#351](https://gitea.ocram85.com/arkanum/arkanum/pulls/351)]
 - chore(deps): update dependency typescript to v7.1.2 [[#350](https://gitea.ocram85.com/arkanum/arkanum/pulls/350)]
 - fix(deps): update module github.com/urfave/cli/v3 to v3.16.0 [[#349](https://gitea.ocram85.com/arkanum/arkanum/pulls/349)]
 - chore(deps): update quay.io/linuxserver.io/code-server docker tag to v4.151.0 [[#347](https://gitea.ocram85.com/arkanum/arkanum/pulls/347)]
