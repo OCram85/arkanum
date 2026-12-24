@@ -9,7 +9,7 @@
   "devDependencies": {
     "@types/bun": "latest",
     "prettier": "3.10.3",
-    "rimraf": "6.1.5",
+    "rimraf": "6.1.6",
     "vitepress": "1.6.4"
   },
   "peerDependencies": {
