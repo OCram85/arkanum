@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2026-12-28
+## [2.0.0](https://gitea.ocram85.com/arkanum/arkanum/releases/tag/v2.0.0) - 2027-01-02
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -27,6 +27,7 @@
 
 ### 🤖 Dependency
 
+- chore(deps): update dependency rimraf to v6.1.7 [[#356](https://gitea.ocram85.com/arkanum/arkanum/pulls/356)]
 - fix(deps): update module github.com/urfave/cli/v3 to v3.17.1 [[#355](https://gitea.ocram85.com/arkanum/arkanum/pulls/355)]
 - fix(deps): update module github.com/urfave/cli/v3 to v3.16.3 [[#354](https://gitea.ocram85.com/arkanum/arkanum/pulls/354)]
 - chore(deps): update dependency rimraf to v6.1.6 [[#353](https://gitea.ocram85.com/arkanum/arkanum/pulls/353)]
